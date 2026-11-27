@@ -98,6 +98,8 @@ See file `ecosystem.example.json` for deployment with [PM2](https://pm2.keymetri
 
 The proxy translates HTTP requests to an URI query. The URI is determined from query path and configured `NAMESPACE` or given with optional query parameter `uri`.
 
+Vocabulary paths relative to `NAMESPACE` must consist of a single path segment, optionally followed by a trailing slash. Additional path segments are interpreted as concept paths. For example, use `datacite-datetype/` instead of `datacite/dateType/`. A flat local URI alias can also be used for vocabularies with an external canonical URI or concept namespace.
+
 The URI is then looked up in the backend, and returned in a requested RDF serialization format or in HTML. The format is determined based on query parameter `format` (if given) or HTTP Accept header (otherwise). The following formats are supported:
 
 - HTML with embedded JSON-LD (default)
