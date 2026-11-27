@@ -42,14 +42,14 @@
     "dotenv": "^17.2.4",
     "express": "^5.2.1",
     "jskos-tools": "^1.2.1",
-    "jskos-vue": "^0.5.0",
+    "jskos-vue": "^0.7.0",
     "jsonld": "^9.0.0",
     "leaflet": "^1.9.4",
     "petite-vue-i18n": "^11.2.8",
     "portfinder": "^1.0.34",
     "rdflib": "^2.2.35",
     "vite-express": "^0.22.1",
-    "vue": "^3.5.13",
+    "vue": "^3.5.46",
     "vue-router": "^5.0.2"
   },
   "devDependencies": {

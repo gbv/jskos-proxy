@@ -1,7 +1,7 @@
 <script setup>
 import config from "@/config.js"
 import * as jskos from "jskos-tools"
-import { AutoLink, LicenseInfo } from "jskos-vue"
+import { AutoLink, LicenseInfo, QualifiedStatements } from "jskos-vue"
 import { schemes, loadTop, loadNarrower, loadConcept, loadAncestors, saveConcept, getConceptByUri, detailsLoadedKey, detailsLoadedStates } from "@/store.js"
 import { computed, ref, reactive, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
@@ -9,12 +9,12 @@ import { utils } from "jskos-vue"
 import MapView from "@/components/MapView.vue"
 import ItemTechnicalView from "@/components/ItemTechnicalView.vue"
 import { getRouterUrl } from "@/utils.js"
-import QualifiedStatements from "@/components/QualifiedStatements.vue"
 
 const route = useRoute()
 const router = useRouter()
 
 const conceptTreeRef = ref(null)
+const resolveUri = uri => loadConcept(uri, undefined, false)
 
 const errors = reactive({
   schemesError: false,
@@ -243,14 +243,6 @@ const topConcepts = computed(() => {
   return scheme.value?.topConcepts
 })
 
-// Related to qualified statements tab
-const hasQualifiedStatements = computed(() => {
-  const qr = concept.value?.qualifiedRelations && Object.keys(concept.value.qualifiedRelations).length
-  const qd = concept.value?.qualifiedDates && Object.keys(concept.value.qualifiedDates).length
-  const ql = concept.value?.qualifiedLiterals && Object.keys(concept.value.qualifiedLiterals).length
-  return !!(qr || qd || ql)
-})
-
 </script>
 
 <template>
@@ -401,13 +393,10 @@ const hasQualifiedStatements = computed(() => {
             </li>
           </ul>
         </div>
-        <div
-          v-if="hasQualifiedStatements"
-          title="Qualified statements">
-          <QualifiedStatements
-            :item="concept"
-            :depth="4" />
-        </div>
+        <QualifiedStatements
+          v-if="concept"
+          :item="concept"
+          :resolve="resolveUri" />
 
 
         <p v-if="concept?.[detailsLoadedKey] === detailsLoadedStates.basicData">
