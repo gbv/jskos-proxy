@@ -93,6 +93,10 @@ input:focus {
   box-shadow: 2px 2px 5px -2px var(--color-primary);
 }
 
+.jskos-vue-itemSuggest {
+  --jskos-vue-itemSuggest-results-bgColor: #fff;
+}
+
 footer {
   grid-area: footer;
   height: 8vh;
