@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from "vitest"
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { ItemDetails } from "jskos-vue"
 import { Tab } from "jskos-vue-tabs"
+import { createMemoryHistory, createRouter } from "vue-router"
 
 const mockResponse = {
   "/": [{
@@ -28,6 +29,80 @@ describe("ItemView", () => {
     const ItemView = (await import("@/views/ItemView.vue")).default
     expect(ItemView).toBeDefined()
     expect(typeof ItemView).toBe("object")
+  })
+
+  it("renders qualified dates in ItemDetails afterTabs with inspector metadata", async () => {
+    const store = await import("@/store.js")
+    const ItemView = (await import("@/views/ItemView.vue")).default
+    await store.schemeFetchPromise
+
+    const uri = "https://example.com/dated-item"
+    const dateProperty = "https://example.com/born"
+    const previousSchemes = store.state.schemes
+    const previousConcepts = store.state.concepts
+    store.state.schemes = [{
+      uri: "http://example.org/scheme",
+      prefLabel: { en: "Test scheme" },
+      topConcepts: [],
+    }]
+    store.state.concepts = {
+      [uri]: {
+        uri,
+        prefLabel: { en: "Dated item" },
+        ancestors: [],
+        narrower: [],
+        qualifiedDates: {
+          [dateProperty]: [{
+            date: "2000-01-01",
+            source: [{ prefLabel: { en: "Birth register" } }],
+          }],
+        },
+        [store.detailsLoadedKey]: store.detailsLoadedStates.allData,
+      },
+      [dateProperty]: {
+        uri: dateProperty,
+        prefLabel: { en: "Born" },
+        _registry: {},
+        [store.detailsLoadedKey]: store.detailsLoadedStates.allData,
+      },
+    }
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/:voc", component: ItemView }],
+    })
+    await router.push({ path: "/scheme", query: { uri } })
+    await router.isReady()
+
+    let wrapper
+    try {
+      wrapper = mount(ItemView, {
+        global: {
+          plugins: [router],
+          components: { ItemDetails, Tab },
+          mocks: { $t: key => key },
+          stubs: {
+            ItemSuggest: true,
+            ConceptTree: true,
+            LoadingIndicator: true,
+            ItemTechnicalView: true,
+          },
+        },
+      })
+      await flushPromises()
+
+      const details = wrapper.get(".jskos-vue-itemDetails")
+      expect(details.get(".jskos-vue-qualifiedStatements").text()).toContain("2000-01-01")
+      expect(details.get(`a[href="${dateProperty}"]`).text()).toBe("Born")
+
+      const dateRow = details.get(".jskos-vue-qualifiedStatements-row")
+      await dateRow.get("button").trigger("click")
+      expect(details.get(".jskos-vue-qualifiedStatements-inspector").text()).toContain("Birth register")
+    } finally {
+      wrapper?.unmount()
+      store.state.schemes = previousSchemes
+      store.state.concepts = previousConcepts
+    }
   })
 })
 
