@@ -2,7 +2,7 @@
 import config from "@/config.js"
 import * as jskos from "jskos-tools"
 import { AutoLink, LicenseInfo, QualifiedStatements } from "jskos-vue"
-import { schemes, loadTop, loadNarrower, loadConcept, loadAncestors, saveConcept, getConceptByUri, detailsLoadedKey, detailsLoadedStates } from "@/store.js"
+import { state, schemes, loadTop, loadNarrower, loadConcept, loadAncestors, saveConcept, getConceptByUri, detailsLoadedKey, detailsLoadedStates } from "@/store.js"
 import { computed, ref, reactive, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { utils } from "jskos-vue"
@@ -274,7 +274,7 @@ const topConcepts = computed(() => {
   <item-suggest
     v-if="scheme && schemeProvidesConcepts"
     id="searchInScheme"
-    :search="search => registry.suggest({ search, scheme })"
+    :search="search => registry.suggest({ search, scheme, params: { language: state.languages.join(',') } })"
     :placeholder="jskos.notation(scheme) ? $t('searchInVocabulary', { voc: jskos.notation(scheme) }) : null"
     @select="concept = { uri: $event.uri }" />
   <!-- ConceptTree has to be on the top level in order for "scrollToUri" to work -->
