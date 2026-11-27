@@ -470,8 +470,10 @@ const topConcepts = computed(() => {
     margin-bottom: 25px;
     margin-right: 4vw;
   }
-  #searchInScheme > input, #searchInScheme > .jskos-vue-itemSuggest-results {
+  #searchInScheme > .jskos-vue-itemSuggest-inputRow, #searchInScheme > .jskos-vue-itemSuggest-results {
     width: calc(50% - 3vw);
+  }
+  #searchInScheme > .jskos-vue-itemSuggest-inputRow > input {
     border-top: none;
   }
   #schemeHeader, #conceptHierarchy, #conceptDetails {

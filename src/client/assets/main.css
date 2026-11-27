@@ -203,3 +203,52 @@ a:hover {
   font-size: .75em;
   font-weight: 600;
 }
+
+/* Qualified statements visual adjustments*/
+.jskos-vue-qualifiedStatements {
+  --jskos-vue-qualifiedStatements-propertyWidth: 7rem;
+  --jskos-vue-qualifiedStatements-inspectorColumns: minmax(0, 6.5rem) minmax(0, 1fr);
+  --jskos-vue-qualifiedStatements-groupGap: 0.75rem;
+  --jskos-vue-qualifiedStatements-gap: 0.6rem;
+  --jskos-vue-qualifiedStatements-mutedOpacity: 1;
+  --jskos-vue-fontSize-small: 1em;
+  overflow-wrap: anywhere;
+}
+
+.jskos-vue-qualifiedStatements sup {
+  color: var(--jskos-vue-color-lightGrey);
+}
+
+.jskos-vue-qualifiedStatements-row {
+  padding-right: var(--jskos-vue-qualifiedStatements-statementGap);
+}
+
+.jskos-vue-qualifiedStatements-disclosure,
+.jskos-vue-qualifiedStatements-close {
+  min-width: 1.75rem;
+}
+
+.jskos-vue-qualifiedStatements .jskos-vue-qualifiedStatements-close {
+  margin-right: var(--jskos-vue-qualifiedStatements-statementGap);
+}
+
+.jskos-vue-qualifiedStatements .jskos-vue-qualifiedStatements-navigate .jskos-vue-arrow > div {
+  border-width: 0 1px 1px 0;
+  padding: var(--jskos-vue-qualifiedStatements-smallGap);
+}
+
+.jskos-vue-qualifiedStatements .jskos-vue-qualifiedStatements-navigate .jskos-vue-arrow {
+  transform: translateY(-2px);
+}
+
+.jskos-vue-qualifiedStatements .jskos-vue-qualifiedStatements-inspector {
+  border-left-color: var(--color-primary);
+}
+
+.jskos-vue-qualifiedStatements-branch {
+  padding-bottom: var(--jskos-vue-qualifiedStatements-groupGap);
+}
+
+.jskos-vue-qualifiedStatements .jskos-vue-qualifiedStatements-tree > li + li {
+  margin-top: var(--jskos-vue-qualifiedStatements-groupGap) !important;
+}
