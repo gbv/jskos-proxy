@@ -82,8 +82,7 @@ const retrieveURI = (req) => {
 }
 
 
-const handleRequest = async (req, res, fetchFunction) => {
-  const uri = retrieveURI(req)
+const handleRequest = async (req, res, fetchFunction, uri = retrieveURI(req)) => {
   config.info(`Fetching: ${uri}`)
 
   try {
@@ -160,8 +159,7 @@ app.get(`${config.namespace.pathname}:voc/:id`, validateFormat, async (req, res,
   const targetUri = new URL(idPart, conceptBase).href
 
   if (req.format !== "html") {
-    req.query.uri = req.query.uri || targetUri
-    return handleRequest(req, res, backend.getConcept.bind(backend))
+    return handleRequest(req, res, backend.getConcept.bind(backend), req.query.uri || targetUri)
   }
 
   // Build HTML redirects only from local concept namespaces.

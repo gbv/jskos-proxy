@@ -7,8 +7,9 @@ import * as rdf from "../src/server/rdf.js"
 const NAMESPACE = "http://uri.gbv.de/terminology/"
 
 // Vitest hoists mock factories, so the fake backend must be created inside vi.hoisted.
-const { fakeBackend } = vi.hoisted(() => {
+const { fakeBackend, conceptId } = vi.hoisted(() => {
   const namespace = "http://uri.gbv.de/terminology/"
+  const conceptId = "1b6398db-fc61-45f8-b325-e96666f4505b"
   const schemes = [
     {
       uri: `${namespace}isil/`,
@@ -37,6 +38,15 @@ const { fakeBackend } = vi.hoisted(() => {
     },
   ]
   const concepts = new Map([
+    [
+      `${namespace}prizepapers_lading_type/${conceptId}`,
+      {
+        uri: `${namespace}prizepapers_lading_type/${conceptId}`,
+        type: ["http://www.w3.org/2004/02/skos/core#Concept"],
+        prefLabel: { en: "Aleppo galls" },
+        inScheme: [{ uri: `${namespace}prizepapers_lading_type/` }],
+      },
+    ],
     [
       "https://ld.zdb-services.de/resource/organisations/DE-131",
       {
@@ -67,6 +77,7 @@ const { fakeBackend } = vi.hoisted(() => {
   }
 
   return {
+    conceptId,
     fakeBackend: {
       getSchemes: async () => schemes,
       getScheme: async uri => schemes.find(s => matches(s, uri)) || null,
@@ -175,8 +186,42 @@ describe("server", () => {
     expect(body.identifier).toContain(`${NAMESPACE}prizepapers_lading`)
   })
 
+  for (const voc of ["prizepapers_lading_type", "prizepapers_lading"]) {
+    it(`returns the canonical concept from the ${voc} data path`, async () => {
+      const res = await request(`/terminology/${voc}/${conceptId}?format=jsonld`)
+
+      expect(res.status).toBe(200)
+      expect((await res.json()).uri).toBe(`${NAMESPACE}prizepapers_lading_type/${conceptId}`)
+    })
+  }
+
+  it("returns 404 for an unknown concept data path", async () => {
+    const res = await request("/terminology/prizepapers_lading_type/does-not-exist?format=jsonld")
+
+    expect(res.status).toBe(404)
+    expect(await res.json()).toStrictEqual({
+      message: `Entity with URI ${NAMESPACE}prizepapers_lading_type/does-not-exist not found.`,
+    })
+  })
+
+  it("prefers an explicit uri query over the concept path", async () => {
+    const uri = `${NAMESPACE}prizepapers_lading_type/${conceptId}`
+    const res = await request(`/terminology/prizepapers_lading/does-not-exist?format=jsonld&uri=${encodeURIComponent(uri)}`)
+
+    expect(res.status).toBe(200)
+    expect((await res.json()).uri).toBe(uri)
+  })
+
+  for (const format of ["nt", "turtle", "rdfxml"]) {
+    it(`returns ${format} for a deprecated concept data path`, async () => {
+      const res = await request(`/terminology/prizepapers_lading/${conceptId}?format=${format}`)
+
+      expect(res.status).toBe(200)
+      expect(res.headers.get("content-type")).toContain(rdf.contentTypes[format])
+    })
+  }
+
   it("redirects HTML concept route from deprecated scheme path to canonical path", async () => {
-    const conceptId = "1b6398db-fc61-45f8-b325-e96666f4505b"
     const res = await request(`/terminology/prizepapers_lading/${conceptId}`, {
       redirect: "manual",
       headers: { Accept: "text/html" },
