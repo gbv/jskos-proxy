@@ -31,10 +31,10 @@
   },
   "homepage": "https://github.com/gbv/jskos-proxy#readme",
   "engines": {
-    "node": ">=20.10"
+    "node": ">=22.13"
   },
   "dependencies": {
-    "@intlify/unplugin-vue-i18n": "^11.0.3",
+    "@intlify/unplugin-vue-i18n": "^11.2.8",
     "@vue-leaflet/vue-leaflet": "^0.10.1",
     "axios": "^1.16.0",
     "cocoda-sdk": "^3.6.2",
@@ -58,7 +58,7 @@
     "eslint": "^10.0.2",
     "eslint-config-gbv": "~2.7",
     "eslint-plugin-vue": "^10.8.0",
-    "happy-dom": "^20.5.0",
+    "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
     "nodemon": "^3.1.7",
     "vite": "^7.0.0",
