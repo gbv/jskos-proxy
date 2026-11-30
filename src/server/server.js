@@ -109,6 +109,12 @@ app.get(`${config.namespace.pathname}`, validateFormat, async (req, res, next) =
     return
   }  
 
+  if (req.query.uri) {
+    return handleRequest(req, res, async uri =>
+      await backend.getScheme(uri) || await backend.getConcept(uri),
+    )
+  }
+
   const allTheSchemes = await backend.getSchemes() || []
   const allTheSchemesCleaned = cleanData(allTheSchemes,false)
 

@@ -134,6 +134,62 @@ describe("server", () => {
     expect(res.headers.get("content-type")).toContain("text/html")
   })
 
+  it("lists vocabularies at the root without a uri", async () => {
+    const res = await request("/terminology/?format=jsonld")
+
+    expect(res.status).toBe(200)
+    expect((await res.json()).map(item => item.uri)).toEqual(
+      (await fakeBackend.getSchemes()).map(item => item.uri),
+    )
+  })
+
+  it("returns a concept requested by uri at the root", async () => {
+    const uri = `${NAMESPACE}prizepapers_lading_type/${conceptId}`
+    const res = await request(`/terminology/?format=jskos&uri=${encodeURIComponent(uri)}`)
+
+    expect(res.status).toBe(200)
+    expect((await res.json()).uri).toBe(uri)
+  })
+
+  for (const [name, uri] of [
+    ["canonical", `${NAMESPACE}prizepapers_lading_type/`],
+    ["deprecated", `${NAMESPACE}prizepapers_lading`],
+  ]) {
+    it(`returns the ${name} scheme requested by uri at the root`, async () => {
+      const res = await request(`/terminology/?format=jsonld&uri=${encodeURIComponent(uri)}`)
+
+      expect(res.status).toBe(200)
+      expect((await res.json()).uri).toBe(`${NAMESPACE}prizepapers_lading_type/`)
+    })
+  }
+
+  it("returns 404 for an unknown uri at the root", async () => {
+    const uri = "http://example.org/unknown"
+    const res = await request(`/terminology/?format=jsonld&uri=${encodeURIComponent(uri)}`)
+
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ message: `Entity with URI ${uri} not found.` })
+  })
+
+  for (const format of ["nt", "turtle", "rdfxml"]) {
+    it(`serializes a root concept uri as ${format}`, async () => {
+      const uri = `${NAMESPACE}prizepapers_lading_type/${conceptId}`
+      const res = await request(`/terminology/?format=${format}&uri=${encodeURIComponent(uri)}`)
+
+      expect(res.status).toBe(200)
+      expect(res.headers.get("content-type")).toContain(rdf.contentTypes[format])
+      expect(await res.text()).toContain(conceptId)
+    })
+  }
+
+  it("keeps the root HTML view when uri is supplied", async () => {
+    const uri = `${NAMESPACE}prizepapers_lading_type/${conceptId}`
+    const res = await request(`/terminology/?format=html&uri=${encodeURIComponent(uri)}`)
+
+    expect(res.status).toBe(200)
+    expect(res.headers.get("content-type")).toContain("text/html")
+  })
+
   it("/terminology/ulbb/?format=%3C%2F should return a 400 Bad request with message", async () => {
     const res = await request("/terminology/ulbb/?format=%3C")
 
