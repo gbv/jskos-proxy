@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 
 import { ApiBackend } from "../src/server/backend.js"
 
@@ -151,6 +151,138 @@ describe("ApiBackend scheme refresh", () => {
       provider: "ConceptApi",
       api: "https://api.dante.gbv.de/",
       status: "https://api.dante.gbv.de/status",
+    })
+  })
+})
+
+const conceptBases = ["https://first.example/", "https://second.example/", "https://third.example/"]
+const conceptUri = "http://example.org/concepts/item"
+
+const makeConceptBackend = (preferredIndex) => {
+  const backend = new ApiBackend(conceptBases.join(","), () => {}, {
+    initializeRegistry: ({ status }) => ({
+      _api: { status },
+      _defaultParams: {},
+      getConcepts: vi.fn().mockResolvedValue([]),
+    }),
+    repeat: () => {},
+  })
+  const registries = backend.createRegistries()
+  backend.registries = registries
+  backend.schemes = preferredIndex === undefined ? [] : [{
+    notationFromUri: uri => uri === conceptUri ? "item" : undefined,
+    _registry: registries[preferredIndex],
+  }]
+  return { backend, registries }
+}
+
+describe("ApiBackend concept resolution", () => {
+  it("tries the matching scheme registry first and stops after a result", async () => {
+    const { backend, registries } = makeConceptBackend(1)
+    const result = { uri: conceptUri }
+    registries[1].getConcepts.mockResolvedValue([result])
+
+    expect(await backend.getConcept(conceptUri)).toBe(result)
+    expect(registries[1].getConcepts).toHaveBeenCalledOnce()
+    expect(registries[0].getConcepts).not.toHaveBeenCalled()
+    expect(registries[2].getConcepts).not.toHaveBeenCalled()
+  })
+
+  it("resolves without a matching namespace in configured priority order", async () => {
+    const { backend, registries } = makeConceptBackend()
+    const result = { uri: conceptUri }
+    registries[1].getConcepts.mockResolvedValue([result])
+
+    expect(await backend.getConcept(conceptUri)).toBe(result)
+    expect(registries[0].getConcepts).toHaveBeenCalledOnce()
+    expect(registries[1].getConcepts).toHaveBeenCalledOnce()
+    expect(registries[2].getConcepts).not.toHaveBeenCalled()
+    expect(registries[0].getConcepts.mock.invocationCallOrder[0])
+      .toBeLessThan(registries[1].getConcepts.mock.invocationCallOrder[0])
+  })
+
+  it("falls back after an empty preferred response and uses each registry's properties", async () => {
+    const { backend, registries } = makeConceptBackend(1)
+    const result = { uri: conceptUri }
+    registries[1]._defaultParams.properties = "preferred"
+    registries[0]._defaultParams.properties = "fallback"
+    registries[0].getConcepts.mockResolvedValue([result])
+
+    expect(await backend.getConcept(conceptUri)).toBe(result)
+    expect(registries[1].getConcepts).toHaveBeenCalledWith({
+      concepts: [{ uri: conceptUri }],
+      params: { properties: "preferred,broader,ancestors,narrower" },
+    })
+    expect(registries[0].getConcepts).toHaveBeenCalledWith({
+      concepts: [{ uri: conceptUri }],
+      params: { properties: "fallback,broader,ancestors,narrower" },
+    })
+    expect(registries[1].getConcepts.mock.invocationCallOrder[0])
+      .toBeLessThan(registries[0].getConcepts.mock.invocationCallOrder[0])
+    expect(registries[2].getConcepts).not.toHaveBeenCalled()
+  })
+
+  it("falls back after a registry error", async () => {
+    const { backend, registries } = makeConceptBackend()
+    const result = { uri: conceptUri }
+    registries[0].getConcepts.mockRejectedValue(new Error("first unavailable"))
+    registries[1].getConcepts.mockResolvedValue([result])
+
+    expect(await backend.getConcept(conceptUri)).toBe(result)
+    expect(registries[0].getConcepts).toHaveBeenCalledOnce()
+    expect(registries[1].getConcepts).toHaveBeenCalledOnce()
+    expect(registries[2].getConcepts).not.toHaveBeenCalled()
+  })
+
+  it("deduplicates API bases when a scheme refers to an older registry instance", async () => {
+    const { backend, registries } = makeConceptBackend(1)
+    const preferred = registries[1]
+    const current = backend.createRegistries()
+    backend.registries = current
+    const result = { uri: conceptUri }
+    current[2].getConcepts.mockResolvedValue([result])
+
+    expect(preferred).not.toBe(current[1])
+    expect(await backend.getConcept(conceptUri)).toBe(result)
+    expect(preferred.getConcepts).toHaveBeenCalledOnce()
+    expect(current[0].getConcepts).toHaveBeenCalledOnce()
+    expect(current[1].getConcepts).not.toHaveBeenCalled()
+    expect(current[2].getConcepts).toHaveBeenCalledOnce()
+  })
+
+  it("returns null when every registry returns an empty response", async () => {
+    const { backend, registries } = makeConceptBackend()
+
+    expect(await backend.getConcept(conceptUri)).toBeNull()
+    for (const registry of registries) {
+      expect(registry.getConcepts).toHaveBeenCalledOnce()
+    }
+  })
+
+  it("propagates the first error if no registry resolves the concept", async () => {
+    const { backend, registries } = makeConceptBackend(1)
+    const firstError = new Error("preferred unavailable")
+    registries[1].getConcepts.mockRejectedValue(firstError)
+    registries[0].getConcepts.mockRejectedValue(new Error("first unavailable"))
+    registries[2].getConcepts.mockRejectedValue(new Error("third unavailable"))
+
+    await expect(backend.getConcept(conceptUri)).rejects.toBe(firstError)
+    for (const registry of registries) {
+      expect(registry.getConcepts).toHaveBeenCalledOnce()
+    }
+  })
+
+  it("passes an explicit deprecated concept URI to a fallback registry", async () => {
+    const deprecatedUri = "http://uri.gbv.de/terminology/prizepapers_lading/1b6398db-fc61-45f8-b325-e96666f4505b"
+    const canonicalUri = "http://uri.gbv.de/terminology/prizepapers_lading_type/1b6398db-fc61-45f8-b325-e96666f4505b"
+    const { backend, registries } = makeConceptBackend()
+    const result = { uri: canonicalUri, identifier: [deprecatedUri] }
+    registries[1].getConcepts.mockResolvedValue([result])
+
+    expect(await backend.getConcept(deprecatedUri)).toBe(result)
+    expect(registries[1].getConcepts).toHaveBeenCalledWith({
+      concepts: [{ uri: deprecatedUri }],
+      params: { properties: "broader,ancestors,narrower" },
     })
   })
 })

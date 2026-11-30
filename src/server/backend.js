@@ -289,21 +289,42 @@ export class ApiBackend {
   }
 
   /**
-   * Resolve a concept through the registry attached to its containing scheme.
+   * Resolve a concept through its matching scheme registry, then other registries.
    */
   async getConcept(uri) {
     if (!this.schemes) {
       await this.getSchemesPromise
     }
-    // Determine registry
-    const registry = this.schemes.find(scheme => scheme.notationFromUri(uri))?._registry
+    // Try the namespace match first, even if its registry is not first in the configured list.
+    const preferredRegistry = this.schemes.find(scheme => scheme.notationFromUri(uri))?._registry
+    const queried = new Set()
+    let firstError
 
-    if (!registry) {
-      return null
+    // Reloads can leave a scheme pointing to an older instance of the same API base.
+    for (const registry of [preferredRegistry, ...this.registries]) {
+      if (!registry || queried.has(registry._base)) {
+        continue
+      }
+      queried.add(registry._base)
+
+      let properties = registry._defaultParams?.properties || ""
+      properties += (properties ? "," : "") + "broader,ancestors,narrower"
+      try {
+        const concept = (await registry.getConcepts({ concepts: [{ uri }], params: { properties } }))?.[0]
+        if (concept) {
+          return concept
+        }
+      } catch (error) {
+        firstError ??= error
+        this.log(`ApiBackend: Error loading concept ${uri} from ${registryLabel(registry)} - ${error}`)
+      }
     }
-    let properties = registry._defaultParams?.properties || ""
-    properties += (properties ? "," : "") + "broader,ancestors,narrower"
-    return (await registry.getConcepts({ concepts: [{ uri }], params: { properties } }))?.[0]
+
+    // An unknown concept returns null; a failed lookup must not look like a 404.
+    if (firstError) {
+      throw firstError
+    }
+    return null
   }
 
   /**
